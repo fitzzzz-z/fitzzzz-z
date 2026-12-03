@@ -1,0 +1,59 @@
+# Enterprise AI Agent & Guardrail Engineering Portfolio
+
+聚焦 **Forward Deployed Engineering（前线部署工程） / 企业级受控 AI Agent 落地** 的公开作品集。
+
+所有项目均来自真实业务痛点与生产运维需求，经严格脱敏与合成数据重构，遵循同一套工程原则：
+**有边界的自主性（Bounded Autonomy） · 确定性护栏优先于模型自由发挥 · 评测与恢复全部可一键复现。**
+
+---
+
+## 核心作品总览（2 主仓 + 2 份工程案例笔记）
+
+| 作品 | 定位 | 解决的核心生产问题 | 关键实测指标（均可本地一键复现） |
+|---|---|---|---|
+| **[`session-rule-assistant`](https://github.com/fitzzzz-z/session-rule-assistant)** | **规则裁决台 + 自动化 Evals** | 防止大模型在低容错业务规则（课消/计费）中编造条款、越权算账或静默误判 | • 强制 `refuse → retrieve → calculate` 工具顺序与依据链 Trace<br>• 单测 **87/87**、冻结基线 **18/18** 零回退<br>• 29 题口语化改写实测演进：`keyword` **17/29** → 活模型 v1 **19/29**（定位 Prompt 语义耦合）→ v2 **29/29（100%，回退率 0%，单次 \$0.00013）** |
+| **[`shadow-guardrail-runtime`](https://github.com/fitzzzz-z/shadow-guardrail-runtime)** | **影子模式 AI 决策与硬风控运行时** | 解决概率性模型输出直接触达执行层带来的资损、状态漂移与不可观测风险 | • 零第三方依赖（Python 标准库 + SQLite WAL + 100 位 `Decimal` 账本）<br>• 固定种子合成回放确定性复现（768 条账本 / 89 次风控拦截 / 16 次降级）<br>• 空目录单测 **34/34**；母工程 **95/95** + **51.27h** 单进程零重启真实 Shadow 实测（952 次 LLM 调用 / 33 次安全降级 / 6 次风控拦截 / 外部行情抖动 100% 自愈）+ `public: PASS` |
+| **案例笔记 1：`多模型影子评测与回执审计架构`** | **多模型评测 Harness 设计** | 解决多模型横向对比中“结果出处不可证、型号静默漂移、凭据残留”问题 | • Adapter / Transport 解耦 + 运行时叠加关停 20 项冗余插件<br>• 幂等账本 + 型号漂移熔断 + `attempts / sends / effective_intents` 三计数分离<br>• 7 类本地桩故障演练全通过（`attempts=9 / sends=5 / effective_intents=3`） |
+| **案例笔记 2：`跨端最小权限与可验证灾备治理`** | **企业级上下文与自动化治理** | 解决多 Agent 并发写冲突、自动清理误删与“日志绿但恢复失败”假安全 | • 外置卷 UUID 强校验 + 6 步双哈希写入协议<br>• 受控清理器 Broker 策略与 7 天租约账本单测 **105/105**<br>• 异地加密快照独立目录逐文件哈希恢复演练 **35 → 35（0 缺失 / 0 差异）** |
+
+---
+
+## 能力映射：为什么这套组合对应 FDE 生产范式
+
+1. **受控工作流与 Evals 闭环（`session-rule-assistant`）**
+   - 模型只承担**可替换的意图分类路由**，绝不直接输出最终裁决数字；拒答、条款检索与数值计算全部由确定性代码执行。
+   - 真实活模型评测中（`deepseek-chat`），首轮跑分暴露出 Prompt 将“问计费意图”与“课程类型”耦合导致 10 题误判；解耦后复测从 **19/29（65.5%）提升至 29/29（100%）**，且非计费问句 0 误触发。
+2. **硬风控闸门、可观测性与急停机制（`shadow-guardrail-runtime`）**
+   - 离线回放与实时常驻共用同一套确认 K 线时序、硬风控闸门与精确账本内核；模型超时或异常自动降级为 `HOLD` 并留痕。
+   - 本地离线 Web 看板强制绑定环回地址（拒绝 `0.0.0.0`），支持单策略启停与全局急停（Kill Switch）二次确认，凭据永不入库或入前端。
+3. **最小权限与可验证治理（`case-notes/`）**
+   - 不依赖口头约定，把“默认保留、例外才动”“凭据 `finally` 整目录销毁”“判决区分真实失败与测不出”全部做成自动化测试与结构化回执。
+
+---
+
+## 快速本地复现指南
+
+### 1. 复现 `session-rule-assistant`
+```bash
+git clone https://github.com/fitzzzz-z/session-rule-assistant.git
+cd session-rule-assistant
+python3 -m unittest discover -s tests -v
+python3 eval/baseline/check_baseline.py
+python3 eval/baseline/score_e2e.py
+python3 eval/candidate/score_intent.py --mode mock-llm
+```
+
+### 2. 复现 `shadow-guardrail-runtime`（空目录零依赖）
+```bash
+# 进入仓库根目录
+shasum -a 256 -c SHA256SUMS
+./install.sh --verify-only
+.venv/bin/python -B -m unittest discover -s tests -v
+./install.sh   # 启动本地离线看板（默认 http://127.0.0.1:8876）
+```
+
+---
+
+## 数据与安全边界声明
+- 本作品集所有公开仓库与案例笔记均**不含真实客户、学员、订单、财务流水、内网 IP、本机绝对路径或任何 API 凭据**。
+- 业务规则与风控逻辑均基于真实场景抽象，评测与演示全部运行于合成数据或固定种子回放集上。
