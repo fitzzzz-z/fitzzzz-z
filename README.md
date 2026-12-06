@@ -36,6 +36,9 @@
 ```bash
 git clone https://github.com/fitzzzz-z/session-rule-assistant.git
 cd session-rule-assistant
+# 方式 A：Docker 一键启动（内置 /healthz 与结构化 JSON 日志）
+docker compose up -d --build && curl -fsS http://127.0.0.1:8765/healthz
+# 方式 B：纯 Python 标准库本地跑全量单测与评测
 python3 -m unittest discover -s tests -v
 python3 eval/baseline/check_baseline.py
 python3 eval/baseline/score_e2e.py
