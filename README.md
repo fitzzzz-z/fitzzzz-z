@@ -11,7 +11,7 @@
 
 | 作品 | 定位 | 解决的小 B 核心生产问题 | 关键实测指标（均可本地一键复现） | CI |
 |---|---|---|---|---|
-| **[`session-rule-assistant`](https://github.com/fitzzzz-z/session-rule-assistant)** | **规则裁决台 + 自动化 Evals** | 防止大模型在低容错业务规则（课消／计费／条款）中编造条款、越权算账或静默误判 | • 强制 `refuse → retrieve → calculate` 工具顺序与依据链 Trace<br>• 单测 **87/87**、冻结基线 **18/18** 零回退<br>• 29 题口语化改写演进：`keyword` **17/29** → 活模型 v1 **19/29** → v2 **29/29（100%，回退率 0%，单次 \$0.00013）** | [![Tests](https://github.com/fitzzzz-z/session-rule-assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/fitzzzz-z/session-rule-assistant/actions/workflows/tests.yml) |
+| **[`session-rule-assistant`](https://github.com/fitzzzz-z/session-rule-assistant)** | **规则裁决台 + Evals + Docker / MCP** | 防止大模型在低容错业务规则（课消／计费／条款）中编造条款、越权算账或静默误判 | • 强制 `refuse → retrieve → calculate` 工具顺序与依据链 Trace；内置 `Dockerfile`/`docker-compose` + `/healthz` + 零依赖只读 **MCP Server**（SQLite FTS5 条款检索）<br>• 单测 **92/92**、冻结基线 **18/18** 零回退<br>• 29 题口语化改写演进：`keyword` **17/29** → 活模型 v1 **19/29** → v2 **29/29（100%，回退率 0%，单次 \$0.00013）** | [![Tests](https://github.com/fitzzzz-z/session-rule-assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/fitzzzz-z/session-rule-assistant/actions/workflows/tests.yml) |
 | **[`shadow-guardrail-runtime`](https://github.com/fitzzzz-z/shadow-guardrail-runtime)** | **影子模式 AI 决策与硬风控运行时** | 解决概率性模型输出直接触达执行层带来的资损、状态漂移与不可观测风险 | • 零第三方依赖（Python 标准库 + SQLite WAL + 100 位 `Decimal` 账本）<br>• 固定种子合成回放确定性复现（768 条账本 / 89 次风控拦截 / 16 次降级）<br>• 空目录单测 **34/34**；母工程 **95/95** + **51.27h** 单进程零重启真实 Shadow 实测（952 次调用 / 33 次安全降级 / 6 次拦截） | [![Tests](https://github.com/fitzzzz-z/shadow-guardrail-runtime/actions/workflows/tests.yml/badge.svg)](https://github.com/fitzzzz-z/shadow-guardrail-runtime/actions/workflows/tests.yml) |
 | **[`hermes-router`](https://github.com/fitzzzz-z/hermes-router)** | **多模型成本路由 + DAG 调度器 + 原生插件** | 解决中小团队接多模型 API 时的预算失控、廉价模型返工隐性开销与多任务写冲突 | • 零第三方依赖（Python 3.11+ 标准库 + SQLite WAL/FTS5），配置驱动零硬编码价格<br>• Git Worktree 隔离并发 + **3-Gate 混合验收**（写范围／脱敏扫描 → 单测 → 独立异构模型评审）<br>• 双层记忆（Prompt Cache 冻结热层 + FTS5 冷层实绩账本）+ Hermes v2 原生插件；单测 **31/31** | [![Tests](https://github.com/fitzzzz-z/hermes-router/actions/workflows/tests.yml/badge.svg)](https://github.com/fitzzzz-z/hermes-router/actions/workflows/tests.yml) |
 | **案例笔记 1：`多模型影子评测与回执审计架构`** | **多模型评测 Harness 设计** | 解决多模型横向对比中“结果出处不可证、型号静默漂移、凭据残留”问题 | • Adapter / Transport 解耦 + 运行时关停 20 项冗余插件<br>• 幂等账本 + 型号漂移熔断 + `attempts / sends / effective_intents` 三计数分离<br>• 7 类本地桩故障演练全通过（`attempts=9 / sends=5 / effective_intents=3`） | — |
@@ -38,7 +38,9 @@ git clone https://github.com/fitzzzz-z/session-rule-assistant.git
 cd session-rule-assistant
 # 方式 A：Docker 一键启动（内置 /healthz 与结构化 JSON 日志）
 docker compose up -d --build && curl -fsS http://127.0.0.1:8765/healthz
-# 方式 B：纯 Python 标准库本地跑全量单测与评测
+# 方式 B：作为零依赖只读 MCP Server 接入（Claude Desktop / Cursor / Antigravity / Hermes）
+python3 -m api.mcp_server
+# 方式 C：纯 Python 标准库本地跑全量单测与评测
 python3 -m unittest discover -s tests -v
 python3 eval/baseline/check_baseline.py
 python3 eval/baseline/score_e2e.py
